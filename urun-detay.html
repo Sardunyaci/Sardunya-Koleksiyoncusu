@@ -90,7 +90,7 @@ el('quantity').max=q>0?q:1;if(Number(el('quantity').value)>Number(el('quantity')
 el('quantity').disabled=!(ready||inquiry);
 el('order-link').hidden=!(ready||inquiry);
 el('order-link').textContent=inquiry?'WhatsApp ile Fide Sipariş Talebi':'WhatsApp ile Sipariş Ver';
-el('buy-hint').textContent=inquiry?'Fiyat sitede gösterilmez. WhatsApp sipariş talebi ücretsizdir; kesin fiyat, stok ve ödeme satıcı tarafından teyit edilir.':ready?'Sipariş talebi WhatsApp üzerinden iletilir; ödeme ve kesin stok satıcı tarafından onaylanır.':warn?'Varyant kayıtları tutarlı olmadığından sipariş kapalı.':'Satışa hazır olmayan çeşitler için bilgi alabilirsiniz.';
+el('buy-hint').textContent=inquiry?'Fiyat sitede gösterilmez. WhatsApp sipariş talebi ücretsizdir; kesin fiyat, stok ve ödeme satıcı tarafından teyit edilir.':ready?'Sipariş talebi WhatsApp üzerinden iletilir; ödeme ve kesin stok satıcı tarafından onaylanır.':warn?'Güncel fiyat ve stok doğrulanamadı; sipariş geçici olarak kapalı.':'Satışa hazır olmayan çeşitler için bilgi alabilirsiniz.';
 updateContacts(ready,p,inquiry);
 
 const formPhoto=item.images[photo];
@@ -177,21 +177,13 @@ const consistent=normalized.every(r=>!r.inconsistent&&r.price===first.price&&r.s
 if(consistent)variants[key]=matches[0];else formWarnings[key]=true;
 }
 }}else console.warn('Genel erisime acik varyant listesi okunamadi:',vr?.status||'baglanti hatasi');
-// Supabase anon SELECT yetkisi yoksa, yoneticinin veritabanindan dogrulayip
-// onayli urun aciklamasina yayimladigi kopyayi kullan. Sahte fiyat/stok uretme.
+// Fail closed: only current database variant rows can authorize an order.
 for(const key of Object.keys(types)){
- if(variants[key]||formWarnings[key])continue;
- const row=publishedVariants[key];
- if(!row||typeof row!=='object')continue;
- const pval=row.price_tl,qty=row.stock_quantity;
- const okPrice=pval===null||(typeof pval==='number'&&Number.isFinite(pval)&&pval>=0);
- const okQty=qty===null||(Number.isInteger(qty)&&qty>=0);
- if(!okPrice||!okQty)continue;
- variants[key]={price_tl:pval,stock_quantity:qty,is_available:row.is_available===true,on_sale:row.on_sale===true};
+ if(!variants[key])formWarnings[key]=true;
 }
 
 }
-}catch(e){console.warn(e);}
+}catch(e){console.warn(e);for(const key of Object.keys(types)){formWarnings[key]=true;delete variants[key];}}
 if(productCode==='998'){types.cutting.images=knownPhotos;types.cutting.video=knownRoot+'eb80c101-52ae-4ce6-b859-08f5543aa8bb.mp4';}
 el('product-name').textContent=productName;el('product-code').textContent='Kod: '+(productCode||'Belirtilmedi');
 if(el('product-description').textContent.includes('Bu çeşide ait ayrıntılı açıklama henüz eklenmedi.'))el('product-description').textContent=productName+' koleksiyonumuzdaki sardunya çeşitlerinden biridir. Fotoğraflar çeşidin genel görünümünü tanıtmak için sunulur. Gönderilecek bitkiyi seçerken Çelik, Fide veya Anaç formunu ayrı ayrı inceleyebilirsiniz. Bu çeşidin ayrıntılı bakım ve çiçeklenme bilgileri henüz eklenmemiştir.';

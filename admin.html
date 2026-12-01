@@ -8,7 +8,7 @@
 <div class="card"><h2>Yeni ürün ekle</h2><form id="productForm"><div class="grid"><div><label>Çeşit adı</label><input id="name" required maxlength="180" placeholder="Örn. LiA Freya"></div><div><label>Ürün kodu</label><input id="code" placeholder="Örn. 1243"></div><div><label>Fiyat (TL)</label><input id="price" type="number" min="0" step="0.01" placeholder="İsteğe bağlı"></div><div><label>Stok durumu</label><select id="stock"><option value="stokta">Stokta</option><option value="nisan_2027">Nisan 2027 Kataloğa girilecek</option></select></div></div><label>Açıklama</label><textarea id="description" rows="3"></textarea><p><button type="submit">Ürünü kaydet</button></p></form><small class="muted">Yeni ürün onay sistemine göre beklemede kalabilir. Fotoğraflarını aşağıdaki bölümden ekleyebilirsin.</small></div>
 <div class="card"><h2>📸 Ürüne fotoğraf yükle</h2><p class="muted">Önce kayıtlı bir ürün seç, ardından bilgisayarından bir veya birden fazla fotoğraf ekle.</p><form id="uploadForm"><label for="photoProduct">Fotoğraf eklenecek ürün</label><select id="photoProduct" required><option value="">Önce ürünleri yükle…</option></select><label for="photos">Fotoğraflar (JPG, PNG veya WebP)</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required><div id="previews" class="thumbs" aria-label="Seçilen fotoğraflar"></div><p><button id="uploadBtn" type="submit">Seçilen fotoğrafları yükle</button></p></form><p id="uploadStatus" class="notice" role="status">Henüz fotoğraf seçilmedi.</p><small class="muted">Her dosya en fazla 10 MB olmalı. Fotoğraflar herkese açık depolama alanına yüklenir. Onaysız ürünlerin fotoğraf kayıtları normal ziyaretçilere gösterilmez; ancak doğrudan fotoğraf bağlantısını bilenler dosyaya erişebilir.</small></div>
 <div class="card"><h2>🖼️ Ürün fotoğraf galerisi</h2><p class="muted">Fotoğrafları görüntüle, sil veya sırasını değiştir. Değişiklikler Supabase'e kaydedilir.</p><label for="galleryProduct">Galerisi açılacak ürün</label><select id="galleryProduct"><option value="">Ürün seçiniz…</option></select><p><button id="galleryRefresh" class="secondary" type="button">Galeriyi yenile</button></p><p id="galleryStatus" class="notice" role="status">Görüntülemek için ürün seç.</p><div id="gallery" class="thumbs"></div><small class="muted">Galeri için product_images tablosunda yönetici SELECT, UPDATE ve DELETE RLS izinleri gerekir. Silme işlemi hem fotoğraf kaydını hem depolama dosyasını kaldırır.</small></div>
-<div class="card"><h2>Supabase ürünleri</h2><div id="items" class="grid"></div></div></section><div id="status" role="status" class="card muted">Bağlantı hazırlanıyor…</div></main>
+<div class="card"><h2>Sistem Yedekleme Merkezi</h2><p>İlk aşama: katalog kayıtlarını JSON olarak bilgisayarınıza indirin. Fotoğraf/video dosyaları, üyelik, veritabanı yapısı ve yazılım bu kısmi yedeğe dahil değildir.</p><button id="backupCatalog">YEDEK AL — Katalog verileri</button><p id="backupStatus" role="status" class="muted"></p><button disabled class="secondary">TAM YEDEK AL — Altyapı hazırlanıyor</button><button disabled class="secondary">YEDEKTEN GERİ YÜKLE — Test bekliyor</button></div><div class="card"><h2>Supabase ürünleri</h2><div id="items" class="grid"></div></div></section><div id="status" role="status" class="card muted">Bağlantı hazırlanıyor…</div></main>
 <script type="module">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 const SUPABASE_URL='https://qhhvhuomfqhkrvcwxwgp.supabase.co';
@@ -55,4 +55,22 @@ async function moveImage(index,direction){if(!await requireAdmin())return;const 
 async function deleteImage(row){if(!await requireAdmin())return;if(!confirm('Bu fotoğrafı kalıcı olarak silmek istiyor musun?'))return;const path=storagePath(row.image_url);if(!path){galleryStatus('Fotoğraf bağlantısı beklenen depolama alanına ait değil. Güvenlik nedeniyle silinmedi.',true);return}galleryStatus('Fotoğraf siliniyor…');const {error:storageError}=await db.storage.from('product-images').remove([path]);if(storageError){galleryStatus('Depolamadan silinemedi: '+storageError.message+' — Storage DELETE iznini kontrol et.',true);return}const {error:rowError}=await db.from('product_images').delete().eq('id',row.id);if(rowError){galleryStatus('Dosya silindi ancak veritabanı kaydı silinemedi: '+rowError.message+' — product_images DELETE iznini kontrol et.',true);return}await loadGallery()}
 el('galleryProduct').addEventListener('change',loadGallery);el('galleryRefresh').addEventListener('click',loadGallery);
 renderSession().catch(err=>status('Bağlantı hatası: '+err.message,true));
+el('backupCatalog').onclick=async()=>{
+ const button=el('backupCatalog'),msg=el('backupStatus');button.disabled=true;
+ try{
+ if(!await requireAdmin())throw Error('Yönetici yetkisi gerekli.');
+ const tables=['products','product_images','product_variants','product_variant_media'],data={};
+ for(const table of tables){
+ msg.textContent=table+' okunuyor…';const rows=[];let offset=0;
+ while(true){const {data:page,error}=await db.from(table).select('*').order('id').range(offset,offset+499);
+ if(error)throw Error(table+': '+error.message);
+ if(!page.length)break;rows.push(...page);offset+=page.length;}
+ data[table]=rows;
+ }
+ if(!await requireAdmin())throw Error('Oturum yetkisi doğrulanamadı.');
+ const now=new Date().toISOString(),payload={format:'catalog-partial-v1',created_at:now,consistent_snapshot:false,scope:'catalog rows only; media URLs not files',counts:Object.fromEntries(tables.map(t=>[t,data[t].length])),tables:data};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='Sardunya-Katalog-'+now.replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ msg.textContent='Kısmi katalog yedeği hazırlandı. İndirilen dosyayı güvenli yerde saklayın. '+tables.map(t=>t+': '+data[t].length).join(' | ');
+ }catch(e){msg.textContent='Yedekleme başarısız: '+e.message;}finally{button.disabled=false;}
+};
 </script></body></html>

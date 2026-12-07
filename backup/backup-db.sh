@@ -8,7 +8,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 name="Sardunya-DB-$stamp.dump.age"
-pg_dump --format=custom --no-owner --no-acl --schema=public --schema=auth --schema=storage --file="$work/db.dump" "$DATABASE_URL"
+pg_dump --format=custom --schema=public --schema=auth --schema=storage --file="$work/db.dump" "$DATABASE_URL"
 pg_restore --list "$work/db.dump" > "$work/inventory"
 test -s "$work/inventory"
 age -r "$AGE_RECIPIENT" -o "$work/$name" "$work/db.dump"

@@ -22,6 +22,14 @@ jobs:
               if not os.environ.get(key,'').strip():
                   raise SystemExit('Missing secret: '+key)
           print('Credential whitespace normalization enabled')
+          value=os.environ['GOOGLE_REFRESH_TOKEN'].strip()
+          if value.startswith('ya29.'):
+              raise SystemExit('Wrong credential type: access token')
+          if value.startswith('4/'):
+              raise SystemExit('Likely authorization code instead of refresh token')
+          if any(ch.isspace() for ch in value) or value.startswith(('{','"')):
+              raise SystemExit('Unexpected token formatting')
+          print('Refresh token format: '+('common Google refresh token prefix' if value.startswith('1//') else 'unrecognized prefix; not conclusive'))
           stage='token refresh'
           try:
               payload=urllib.parse.urlencode(dict(client_id=os.environ['GOOGLE_CLIENT_ID'].strip(),client_secret=os.environ['GOOGLE_CLIENT_SECRET'].strip(),refresh_token=os.environ['GOOGLE_REFRESH_TOKEN'].strip(),grant_type='refresh_token')).encode()

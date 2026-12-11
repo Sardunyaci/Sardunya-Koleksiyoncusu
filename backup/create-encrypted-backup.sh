@@ -35,8 +35,9 @@ for bucket in json.loads((root/'buckets.json').read_text())['Buckets']:
         raise SystemExit('Storage download failed')
 PY
 rm "$work/storage.log"
-git archive --format=tar HEAD >"$work/source.tar"
-git rev-parse HEAD >"$work/source-commit.txt"
+git archive --format=tar refs/remotes/origin/main >"$work/source.tar"
+git rev-parse refs/remotes/origin/main >"$work/source-commit.txt"
+git archive --format=tar HEAD >"$work/backup-tools-source.tar"
 python3 - "$work" <<'PY'
 import hashlib,json,pathlib,sys
 root=pathlib.Path(sys.argv[1])

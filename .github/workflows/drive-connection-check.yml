@@ -45,3 +45,5 @@ jobs:
               raise SystemExit(stage+' failed: '+type(exc).__name__)
           print('Token refresh and intended Drive account verified')
           PY
+
+# Retest after OAuth secret rotation.

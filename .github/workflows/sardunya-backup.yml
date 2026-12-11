@@ -1,4 +1,5 @@
 name: Sardunya encrypted backup
+# Verify live source archive inclusion
 on:
   workflow_dispatch:
   push:

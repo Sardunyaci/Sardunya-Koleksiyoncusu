@@ -17,17 +17,31 @@ jobs:
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
         run: |
           python3 - <<'PY'
-          import os, json, urllib.request, urllib.parse
+          import os, json, urllib.request, urllib.parse, urllib.error
+          for key in ('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REFRESH_TOKEN'):
+              if not os.environ.get(key,'').strip():
+                  raise SystemExit('Missing secret: '+key)
+          stage='token refresh'
           try:
               payload=urllib.parse.urlencode(dict(client_id=os.environ['GOOGLE_CLIENT_ID'],client_secret=os.environ['GOOGLE_CLIENT_SECRET'],refresh_token=os.environ['GOOGLE_REFRESH_TOKEN'],grant_type='refresh_token')).encode()
               with urllib.request.urlopen('https://oauth2.googleapis.com/token',payload,timeout=30) as response:
                   token=json.load(response)['access_token']
+              stage='Drive account check'
               req=urllib.request.Request('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',headers={'Authorization':'Bearer '+token})
               with urllib.request.urlopen(req,timeout=30) as response:
                   account=json.load(response)['user']['emailAddress']
               if account.lower() != 'mcalgin54@gmail.com':
                   raise ValueError('Unexpected account')
-          except Exception:
-              raise SystemExit('Drive verification failed; no credentials printed')
+          except urllib.error.HTTPError as exc:
+              try:
+                  code=json.load(exc).get('error','')
+              except Exception:
+                  code=''
+              allowed=('invalid_grant','invalid_client','unauthorized_client','invalid_request','access_denied','invalid_scope')
+              raise SystemExit(stage+' HTTP '+str(exc.code)+' '+(code if isinstance(code,str) and code in allowed else ''))
+          except ValueError:
+              raise SystemExit(stage+' failed: response or account mismatch')
+          except Exception as exc:
+              raise SystemExit(stage+' failed: '+type(exc).__name__)
           print('Token refresh and intended Drive account verified')
           PY

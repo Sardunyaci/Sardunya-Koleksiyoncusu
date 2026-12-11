@@ -1,6 +1,9 @@
 name: Sardunya encrypted backup
 on:
   workflow_dispatch:
+  push:
+    branches: [repair-catalog-2026-12-01]
+    paths: ['.github/workflows/sardunya-backup.yml']
 permissions:
   contents: read
 concurrency:

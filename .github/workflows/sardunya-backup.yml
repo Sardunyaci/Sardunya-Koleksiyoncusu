@@ -30,7 +30,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
-          AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+          AGE_RECIPIENT: age1qcuhuapu9ugl83xflx847wrsayjwjsqhqw2wwpdk35jp5cqjvfgsnm0a4m
           BACKUP_OUTPUT_DIR: ${{ runner.temp }}/sardunya-encrypted
         run: |
           bash -n backup/create-encrypted-backup.sh

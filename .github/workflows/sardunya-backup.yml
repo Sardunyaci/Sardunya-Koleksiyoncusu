@@ -20,31 +20,23 @@ jobs:
       - name: Install backup tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y age rclone postgresql-client
-      - name: Validate scripts
-        run: |
-          bash -n backup/backup-db.sh
-          bash -n backup/backup-media.sh
-          bash -n backup/backup-source.sh
-      - name: Run encrypted backups
+          sudo apt-get install -y age postgresql-client
+          command -v aws
+      - name: Create encrypted archive
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
           AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
-          RCLONE_REMOTE: ${{ vars.RCLONE_REMOTE }}
-          STORAGE_REMOTE: ${{ vars.STORAGE_REMOTE }}
-          RCLONE_CONFIG_CONTENT: ${{ secrets.RCLONE_CONFIG_CONTENT }}
+          BACKUP_OUTPUT_DIR: ${{ runner.temp }}/sardunya-encrypted
         run: |
-          set -euo pipefail
-          umask 077
-          : "${RCLONE_CONFIG_CONTENT:?Missing authorized remote configuration}"
-          : "${DATABASE_URL:?Missing database URL}"
-          : "${AGE_RECIPIENT:?Missing encryption recipient}"
-          : "${RCLONE_REMOTE:?Missing backup destination}"
-          : "${STORAGE_REMOTE:?Missing storage source}"
-          export RCLONE_CONFIG="$(mktemp)"
-          trap 'rm -f "$RCLONE_CONFIG"' EXIT
-          printf '%s' "$RCLONE_CONFIG_CONTENT" > "$RCLONE_CONFIG"
-          export RCLONE_REMOTE="${RCLONE_REMOTE%/}/runs/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          bash backup/backup-db.sh
-          bash backup/backup-media.sh
-          bash backup/backup-source.sh
+          bash -n backup/create-encrypted-backup.sh
+          bash backup/create-encrypted-backup.sh
+      - name: Publish encrypted archive only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sardunya-encrypted-backup
+          path: ${{ runner.temp }}/sardunya-encrypted/*.tar.gz.age
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

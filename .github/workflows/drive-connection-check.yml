@@ -1,0 +1,33 @@
+name: Google Drive connection check
+on:
+  push:
+    branches: [repair-catalog-2026-12-01]
+    paths: ['.github/workflows/drive-connection-check.yml']
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: sardunya-backup
+    timeout-minutes: 5
+    steps:
+      - name: Verify token refresh and Drive access
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse
+          try:
+              payload=urllib.parse.urlencode(dict(client_id=os.environ['GOOGLE_CLIENT_ID'],client_secret=os.environ['GOOGLE_CLIENT_SECRET'],refresh_token=os.environ['GOOGLE_REFRESH_TOKEN'],grant_type='refresh_token')).encode()
+              with urllib.request.urlopen('https://oauth2.googleapis.com/token',payload,timeout=30) as response:
+                  token=json.load(response)['access_token']
+              req=urllib.request.Request('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)',headers={'Authorization':'Bearer '+token})
+              with urllib.request.urlopen(req,timeout=30) as response:
+                  account=json.load(response)['user']['emailAddress']
+              if account.lower() != 'mcalgin54@gmail.com':
+                  raise ValueError('Unexpected account')
+          except Exception:
+              raise SystemExit('Drive verification failed; no credentials printed')
+          print('Token refresh and intended Drive account verified')
+          PY

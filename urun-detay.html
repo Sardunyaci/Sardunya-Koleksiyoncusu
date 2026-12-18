@@ -202,6 +202,10 @@ if(seoMeta?.description){
  if(!meta){meta=document.createElement('meta');meta.name='description';document.head.append(meta)}
  meta.content=seoMeta.description;
 }
+if (!types[selected].video) {
+ const formWithVideo = Object.keys(types).find(type => types[type].video);
+ if (formWithVideo) selected = formWithVideo;
+}
 draw();
 }
 init();

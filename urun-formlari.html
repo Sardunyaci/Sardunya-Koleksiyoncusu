@@ -370,7 +370,7 @@ for(const file of files){
  const up=await db.storage.from('product-images').upload(path,file,{contentType:file.type,upsert:false});
  if(up.error){fail.push(file.name+': '+up.error.message);continue;}
  const link=db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
- const insert=await db.from('product_variant_media').insert({product_id:selected.id,variant_type:selectedType,media_type:isVideo?'video':'image',media_url:link}).select('*');
+ const insert=await db.from('product_variant_media').insert({product_id:selected.id,variant_type:selectedType,media_type:isVideo?'video':'image',media_url:link,storage_path:path}).select('*');
  if(insert.error){await db.storage.from('product-images').remove([path]);fail.push(file.name+': '+insert.error.message);continue;}
  count++;
 }
